@@ -1,0 +1,8 @@
+__pycache__/
+build/
+dist/
+release/
+*.spec
+PresentMon-2.6.1-x64.exe
+preferencias.json
+Capturas/
