@@ -2,11 +2,13 @@
 
 Comparador de desempenho para Windows. Meça uma build ou organize uma fila com quantas builds quiser. O aplicativo monitora cada processo pelo executável selecionado e usa as configurações de jogo que você já tem.
 
-![Exemplo de relatório com dados simulados](exemplo.png)
+![Interface do Frame Duel com dados simulados](interface.png)
+
+[Ver exemplo de relatório PNG](exemplo.png)
 
 ## Instalação
 
-Baixe **FrameDuel-Setup-1.0.0-x64.exe** em [Releases](../../releases). Abra o instalador e procure **Frame Duel** no menu Iniciar. Funciona no Windows 10 e 11 x64 sem instalar Python. O instalador está sem assinatura digital.
+Baixe o **FrameDuel-Setup** mais recente em [Releases](../../releases). Abra o instalador e procure **Frame Duel** no menu Iniciar. Funciona no Windows 10 e 11 x64 sem instalar Python. O instalador está sem assinatura digital.
 
 ## Como medir
 
@@ -43,3 +45,5 @@ python -m pip install -r requirements.txt
 Se o Inno Setup estiver em outro local, passe o caminho de ISCC.exe com **-Compiler**. O script verifica o SHA-256 do PresentMon e grava o instalador na pasta **release**.
 
 O coletor é o [Intel PresentMon 2.6.1](https://github.com/GameTechDev/PresentMon/releases/tag/v2.6.1). Sua licença acompanha o pacote em [PresentMon-LICENSE.txt](PresentMon-LICENSE.txt).
+
+A interface usa Qt e PySide6. [Licenças e código-fonte das dependências](Third-Party.txt).

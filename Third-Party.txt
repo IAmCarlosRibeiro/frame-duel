@@ -1,0 +1,16 @@
+Frame Duel includes Qt 6.10.1 and Qt for Python 6.10.1 (PySide6 and Shiboken6),
+dynamically linked under GNU LGPL version 3. Qt and Qt for Python are
+copyright their respective contributors, including The Qt Company Ltd.
+
+The LGPL and GPL license texts accompany this distribution. You may replace
+the Qt and Qt for Python libraries in the _internal directory with compatible
+modified versions. No restriction is placed on reverse engineering this
+application for debugging modifications to those libraries.
+
+Corresponding source:
+Qt 6.10.1: https://download.qt.io/archive/qt/6.10/6.10.1/single/
+Qt for Python 6.10.1: https://code.qt.io/cgit/pyside/pyside-setup.git/tag/?h=v6.10.1
+Qt for Python build instructions: https://doc.qt.io/qtforpython-6/building_from_source/index.html
+
+Intel PresentMon 2.6.1 is distributed separately under the terms in
+PresentMon-LICENSE.txt.

@@ -1,7 +1,7 @@
 [Setup]
 AppId=FrameDuel.CarlosRibeiro
 AppName=Frame Duel
-AppVersion=1.0.0
+AppVersion=1.1.0
 DefaultDirName={localappdata}\Programs\Frame Duel
 DefaultGroupName=Frame Duel
 PrivilegesRequired=lowest
@@ -11,7 +11,7 @@ MinVersion=10.0
 UninstallDisplayIcon={app}\FrameDuel.exe
 SetupIconFile=FrameDuel.ico
 OutputDir=release
-OutputBaseFilename=FrameDuel-Setup-1.0.0-x64
+OutputBaseFilename=FrameDuel-Setup-1.1.0-x64
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes

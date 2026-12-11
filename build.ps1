@@ -12,7 +12,7 @@ try {
     }
     & python -c "from visual import badge; badge().save('FrameDuel.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o ícone.' }
-    & python -m PyInstaller --noconfirm --windowed --name FrameDuel --icon FrameDuel.ico --add-data "capturar.ps1;." --add-binary "$presentMon;." --add-data "PresentMon-LICENSE.txt;." comparar.py
+    & python -m PyInstaller --noconfirm --windowed --name FrameDuel --icon FrameDuel.ico --exclude-module numpy --add-data "FrameDuel.ico;." --add-data "capturar.ps1;." --add-binary "$presentMon;." --add-data "PresentMon-LICENSE.txt;." --add-data "Third-Party.txt;." --add-data "LGPL-3.0-only.txt;." --add-data "GPL-3.0-only.txt;." comparar.py
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao empacotar o aplicativo.' }
     & $Compiler FrameDuel.iss
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o instalador.' }

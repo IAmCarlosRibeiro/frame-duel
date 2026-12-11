@@ -10,12 +10,15 @@ import statistics
 import subprocess
 import sys
 import time
-import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
-from PIL import ImageTk
-from visual import BG, PANEL, EDGE, TEXT, MUTED, MINT, BLUE, METRICS, badge, graphics, number
 from uuid import uuid4
 import winsound
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QIcon, QImage, QPixmap
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QFileDialog,
+    QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QListWidget, QListWidgetItem,
+    QMainWindow, QMessageBox, QProgressBar, QPushButton, QSpinBox, QTableWidget,
+    QTableWidgetItem, QVBoxLayout, QWidget)
+from visual import METRICS, badge, graphics, number
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ["LOCALAPPDATA"]) / "FrameDuel" if getattr(sys, "frozen", False) else ROOT
@@ -97,30 +100,58 @@ def measure(path, game_pid):
                 frames=len(times), seconds=times[-1] - times[0], swap_chain=chain)
 
 
-class Comparator:
-    def __init__(self, root):
-        self.root = root
-        root.title("Frame Duel | Comparador de Builds")
-        root.geometry("1090x750")
-        root.minsize(840, 650)
-        root.configure(background=BG)
-        self.icon = ImageTk.PhotoImage(badge(64))
-        root.iconphoto(True, self.icon)
-        style = ttk.Style(root)
-        style.theme_use("clam")
-        style.configure(".", background=BG, foreground=TEXT, font=("Segoe UI", 10))
-        style.configure("TButton", background=PANEL, foreground=TEXT, bordercolor=EDGE, padding=(12, 8))
-        style.map("TButton", background=[("active", EDGE)], foreground=[("disabled", MUTED)])
-        style.configure("Accent.TButton", background=MINT, foreground=BG)
-        style.map("Accent.TButton", background=[("active", "#9fffe6"), ("disabled", PANEL)],
-                  foreground=[("disabled", MUTED)])
-        style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
-                        rowheight=30, bordercolor=EDGE)
-        style.configure("Treeview.Heading", background=EDGE, foreground=TEXT, font=("Segoe UI", 10, "bold"))
-        style.map("Treeview", background=[("selected", "#31557b")])
-        style.configure("TRadiobutton", indicatorbackground=PANEL, indicatorforeground=MINT)
-        style.map("TRadiobutton", background=[("active", PANEL)])
-        style.configure("TSpinbox", fieldbackground=PANEL, foreground=TEXT, arrowcolor=TEXT)
+
+THEME = """
+QWidget { background: #101218; color: #f2f4f9; font-family: "Segoe UI"; font-size: 13px; }
+QLabel { background: transparent; }
+QFrame#card, QFrame#capture { background: #181b24; border: 1px solid #2b3040; border-radius: 16px; }
+QFrame#capture { background: #1c2030; border-color: #363e57; }
+QFrame#metric { background: #11141c; border: 1px solid #292f3e; border-radius: 11px; }
+QLabel#brand { font-size: 29px; font-weight: 700; }
+QLabel#section { font-size: 21px; font-weight: 650; }
+QLabel#muted, QLabel#metricLabel { color: #a7b0c4; }
+QLabel#metricValue { color: #c2f985; font-size: 27px; font-weight: 650; }
+QLabel#status { color: #e0e6f4; font-size: 15px; }
+QLabel#empty { background: #141720; border: 1px dashed #363d50; border-radius: 10px; padding: 14px; color: #9ca7bd; }
+QLabel#phase, QLabel#shortcut { color: #bac4d9; background: #262d40; border: 1px solid #3a435a; border-radius: 8px; padding: 6px 10px; }
+QLabel#shortcut { background: #141720; }
+QPushButton { border: 1px solid #363c4e; border-radius: 8px; padding: 8px 11px; background: #242a39; color: #f2f4f9; font-weight: 600; }
+QPushButton:hover { background: #343e54; }
+QPushButton:pressed { background: #1d2333; }
+QPushButton:focus { border-color: #c2f985; }
+QPushButton#primary { background: #c2f985; border-color: #c2f985; color: #18220d; padding: 10px 14px; }
+QPushButton#primary:hover { background: #dcffb4; }
+QPushButton#secondary { background: #232f29; border-color: #485d43; color: #d6f8b8; }
+QPushButton#secondary:hover { background: #344732; }
+QPushButton#quiet, QPushButton#compact { background: #202533; padding: 7px 8px; }
+QPushButton#segment { background: #151923; }
+QPushButton#segment:checked { color: #d9e7ff; background: #344261; border-color: #586d9c; }
+QPushButton:disabled, QPushButton#primary:disabled, QPushButton#secondary:disabled, QPushButton#compact:disabled {
+    color: #81899d; background: #202431; border-color: #303749;
+}
+QSpinBox, QLineEdit, QComboBox { border: 1px solid #414961; border-radius: 8px; background: #141824; padding: 7px; selection-background-color: #465779; }
+QSpinBox { min-width: 69px; }
+QListWidget, QTableWidget { background: #141720; border: 1px solid #292f3e; border-radius: 9px; outline: none; }
+QListWidget { padding: 5px; }
+QListWidget::item { padding: 4px 9px; border-radius: 6px; background: #202533; }
+QListWidget::item:selected, QTableWidget::item:selected { background: #344261; color: #f7faff; }
+QTableWidget::item { padding: 5px; }
+QHeaderView::section { border: none; background: #202533; color: #afb9cf; padding: 8px 5px; }
+QScrollBar:vertical { background: #151923; width: 10px; }
+QScrollBar::handle:vertical { background: #46516b; min-height: 24px; border-radius: 4px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
+QProgressBar { background: #10131b; border: none; border-radius: 2px; }
+QProgressBar::chunk { background: #c2f985; border-radius: 2px; }
+"""
+
+
+class Comparator(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Frame Duel")
+        self.setWindowIcon(QIcon(str(ROOT / "FrameDuel.ico")))
+        self.resize(1180, 760)
+        self.setMinimumSize(940, 660)
         self.index = 0
         self.folder = None
         self.work = None
@@ -140,118 +171,229 @@ class Comparator:
             for name, key in (("name_a", "a"), ("name_b", "b"))
             if prefs.get(key) and (key != "b" or prefs.get("mode") == "duel")
         ])
-        self.stop_mode = tk.StringVar(value=prefs.get("stop_mode", "timed"))
-        self.seconds = tk.StringVar(value=str(prefs.get("seconds", 90)))
-        self.status = tk.StringVar(value="Adicione o executável que renderiza o jogo.")
-        panel = ttk.Frame(root, padding=22)
-        panel.pack(fill="both", expand=True)
-        panel.columnconfigure(0, weight=1)
-        panel.rowconfigure(2, weight=1)
-        panel.rowconfigure(6, weight=1)
-        header = ttk.Frame(panel)
-        header.grid(row=0, sticky="ew", pady=(0, 16))
-        ttk.Label(header, image=self.icon).pack(side="left", padx=(0, 13))
-        heading = ttk.Frame(header)
-        heading.pack(side="left")
-        ttk.Label(heading, text="FRAME DUEL", foreground=MINT, font=("Segoe UI", 12, "bold")).pack(anchor="w")
-        ttk.Label(heading, text="Comparador de Builds", font=("Segoe UI", 24, "bold")).pack(anchor="w")
-        tools = ttk.Frame(panel)
-        tools.grid(row=1, sticky="ew", pady=(0, 5))
-        ttk.Label(tools, text="Fila de builds", font=("Segoe UI", 13, "bold")).pack(side="left", padx=(0, 16))
-        self.inputs = []
-        for label, command in (("Adicionar EXE", self.browse), ("Renomear", self.rename),
-                               ("Mover ↑", lambda: self.move(-1)), ("Mover ↓", lambda: self.move(1)),
-                               ("Remover", self.remove)):
-            button = ttk.Button(tools, text=label, command=command)
-            button.pack(side="left", padx=(0, 5))
-            self.inputs.append(button)
-        self.queue = self.make_table(panel, 2, ("name", "path"), ("Build", "Executável"), (210, 680), 4)
-        self.refresh_queue()
-        timing = ttk.Frame(panel)
-        timing.grid(row=3, sticky="w", pady=(11, 6))
-        for label, value in (("Por tempo", "timed"), ("Até eu parar", "manual")):
-            radio = ttk.Radiobutton(timing, text=label, value=value, variable=self.stop_mode, command=self.controls)
-            radio.pack(side="left", padx=(0, 12))
-            self.inputs.append(radio)
-        self.duration = ttk.Spinbox(timing, from_=1, to=86400, width=7, textvariable=self.seconds)
-        self.duration.pack(side="left")
-        ttk.Label(timing, text="segundos por build", foreground=MUTED).pack(side="left", padx=6)
-        buttons = ttk.Frame(panel)
-        buttons.grid(row=4, sticky="w", pady=5)
-        self.primary = ttk.Button(buttons, text="Preparar teste", command=self.action, style="Accent.TButton")
-        self.primary.pack(side="left", padx=(0, 8))
-        self.cancel = ttk.Button(buttons, text="Encerrar teste", command=self.end)
-        self.cancel.pack(side="left", padx=(0, 8))
-        self.open_report = ttk.Button(buttons, text="Abrir pasta do resultado", command=self.open_folder)
-        self.open_report.pack(side="left", padx=(0, 8))
-        self.open_image = ttk.Button(buttons, text="Ver imagem", command=self.show_image)
-        self.open_image.pack(side="left")
-        ttk.Label(panel, textvariable=self.status, wraplength=765, foreground=MINT).grid(
-            row=5, sticky="w", pady=(6, 8))
-        columns = ("build", *(key for key, _ in METRICS))
-        labels = ("Build", *(label for _, label in METRICS))
-        self.table = self.make_table(panel, 6, columns, labels, (150, 94, 99, 72, 76, 131, 71, 82), 5)
-        ttk.Label(panel, text="Abra pelo launcher habitual • Ctrl + Shift + End inicia ou para a captura",
-                  foreground=MUTED).grid(row=7, sticky="w", pady=(9, 0))
-        root.protocol("WM_DELETE_WINDOW", self.close)
-        self.controls()
-        self.tick()
+        shell = QWidget()
+        self.setCentralWidget(shell)
+        outer = QVBoxLayout(shell)
+        outer.setContentsMargins(28, 22, 28, 22)
+        outer.setSpacing(20)
 
-    def make_table(self, panel, row, columns, labels, widths, height):
-        wrapper = ttk.Frame(panel)
-        wrapper.grid(row=row, sticky="nsew")
-        tree = ttk.Treeview(wrapper, columns=columns, show="headings", height=height, selectmode="browse")
-        scroll = ttk.Scrollbar(wrapper, orient="vertical", command=tree.yview)
-        tree.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        tree.pack(side="left", fill="both", expand=True)
-        for key, label, width in zip(columns, labels, widths):
-            tree.heading(key, text=label)
-            tree.column(key, width=width, minwidth=50,
-                        anchor="w" if key in ("build", "name", "path") else "center")
-        return tree
+        header = QHBoxLayout()
+        header.setSpacing(12)
+        icon = QLabel()
+        image = badge(48)
+        icon.setPixmap(QPixmap.fromImage(QImage(image.tobytes(), 48, 48, QImage.Format.Format_RGBA8888).copy()))
+        header.addWidget(icon)
+        header.addWidget(self.label("Frame Duel", "brand"))
+        header.addStretch()
+        header.addWidget(self.label("Ctrl + Shift + End", "shortcut"))
+        outer.addLayout(header)
+
+        columns = QHBoxLayout()
+        columns.setSpacing(20)
+        outer.addLayout(columns, 1)
+        queue_card, queue_layout = self.card()
+        queue_card.setFixedWidth(306)
+        columns.addWidget(queue_card)
+        queue_layout.addWidget(self.label("Fila de builds", "section"))
+        self.queue_count = self.label("", "muted")
+        queue_layout.addWidget(self.queue_count)
+        self.queue = QListWidget()
+        self.queue.setSpacing(5)
+        self.queue.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.queue.currentRowChanged.connect(self.update_queue_actions)
+        self.queue.itemDoubleClicked.connect(lambda _: self.rename())
+        queue_layout.addWidget(self.queue, 1)
+        self.empty_queue = self.label("Adicione o executável que renderiza o jogo.", "empty")
+        self.empty_queue.setWordWrap(True)
+        self.empty_queue.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        queue_layout.addWidget(self.empty_queue, 1)
+        self.add_exe = self.button("+  Adicionar executáveis", self.browse, "secondary")
+        queue_layout.addWidget(self.add_exe)
+        tools = QHBoxLayout()
+        tools.setSpacing(6)
+        self.up = self.button("↑", lambda: self.move(-1), "compact", "Mover para cima")
+        self.down = self.button("↓", lambda: self.move(1), "compact", "Mover para baixo")
+        self.rename_button = self.button("Renomear", self.rename, "compact")
+        self.remove_button = self.button("Remover", self.remove, "compact")
+        for control in (self.up, self.down, self.rename_button, self.remove_button):
+            tools.addWidget(control)
+        queue_layout.addLayout(tools)
+
+        main = QVBoxLayout()
+        main.setSpacing(16)
+        columns.addLayout(main, 1)
+        capture_card, capture = self.card("capture")
+        main.addWidget(capture_card)
+        title = QHBoxLayout()
+        title.addWidget(self.label("Captura", "section"))
+        title.addStretch()
+        self.phase = self.label("", "phase")
+        title.addWidget(self.phase)
+        capture.addLayout(title)
+        self.status = self.label("Adicione uma build para preparar a captura.", "status")
+        self.status.setWordWrap(True)
+        self.status.setMinimumHeight(42)
+        self.status.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        capture.addWidget(self.status)
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(False)
+        self.progress.setRange(0, 100)
+        self.progress.setFixedHeight(5)
+        capture.addWidget(self.progress)
+        capture.addSpacing(2)
+
+        options = QHBoxLayout()
+        options.setSpacing(8)
+        self.timed = QPushButton("Por tempo")
+        self.manual = QPushButton("Manual")
+        self.modes = QButtonGroup(self)
+        for control in (self.timed, self.manual):
+            self.modes.addButton(control)
+            control.setCheckable(True)
+            control.setObjectName("segment")
+            control.clicked.connect(self.controls)
+            options.addWidget(control)
+        self.manual.setChecked(prefs.get("stop_mode") == "manual")
+        self.timed.setChecked(not self.manual.isChecked())
+        self.seconds = QSpinBox()
+        self.seconds.setRange(1, 86400)
+        self.seconds.setValue(int(prefs.get("seconds", 90)))
+        self.seconds.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.seconds.setSuffix(" s")
+        options.addWidget(self.seconds)
+        options.addStretch()
+        self.cancel = self.button("Encerrar", self.end, "quiet")
+        self.primary = self.button("Preparar teste", self.action, "primary")
+        self.primary.setMinimumWidth(155)
+        options.addWidget(self.cancel)
+        options.addWidget(self.primary)
+        capture.addLayout(options)
+
+        results_card, results = self.card()
+        main.addWidget(results_card, 1)
+        result_heading = QHBoxLayout()
+        result_heading.addWidget(self.label("Resultados", "section"))
+        result_heading.addStretch()
+        self.open_report = self.button("Abrir pasta", self.open_folder, "compact")
+        self.open_image = self.button("Ver imagem", self.show_image, "secondary")
+        result_heading.addWidget(self.open_report)
+        result_heading.addWidget(self.open_image)
+        results.addLayout(result_heading)
+        cards = QHBoxLayout()
+        cards.setSpacing(9)
+        self.highlight = {}
+        for key, label in (("fps", "FPS médio"), ("peak", "FPS máximo"), ("low", "1% low"), ("p99", "P99 · ms")):
+            frame, layout = self.card("metric")
+            layout.setContentsMargins(12, 10, 12, 10)
+            layout.setSpacing(4)
+            layout.addWidget(self.label(label, "metricLabel"))
+            value = self.label("—", "metricValue")
+            layout.addWidget(value)
+            self.highlight[key] = value
+            cards.addWidget(frame, 1)
+        results.addLayout(cards)
+        self.table = QTableWidget(0, 1 + len(METRICS))
+        self.table.setHorizontalHeaderLabels(["Build", "Médio", "Máximo", "1% low", "P99 (ms)", "Mediana", "Quadros", "Tempo (s)"])
+        self.table.horizontalHeaderItem(5).setToolTip("Tempo de quadro mediano (ms)")
+        self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(37)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setShowGrid(False)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.currentCellChanged.connect(self.update_highlights)
+        results.addWidget(self.table, 1)
+        self.empty_results = self.label("A primeira captura vai aparecer aqui.", "empty")
+        self.empty_results.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        results.addWidget(self.empty_results, 1)
+        self.refresh_queue()
+        self.controls()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.tick)
+        self.timer.start(60)
+
+    @staticmethod
+    def label(text, style):
+        label = QLabel(text)
+        label.setObjectName(style)
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        return label
+
+    @staticmethod
+    def button(text, action, style, tooltip=None):
+        button = QPushButton(text)
+        button.setObjectName(style)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        if tooltip:
+            button.setToolTip(tooltip)
+        button.clicked.connect(lambda checked=False: action())
+        return button
+
+    @staticmethod
+    def card(style="card"):
+        frame = QFrame()
+        frame.setObjectName(style)
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(17, 15, 17, 15)
+        layout.setSpacing(10)
+        return frame, layout
 
     def refresh_queue(self, selection=None):
-        self.queue.delete(*self.queue.get_children())
-        for i, (name, path) in enumerate(self.builds):
-            self.queue.insert("", "end", iid=str(i), values=(f"{i + 1:02}  {name}", path))
+        self.queue.clear()
+        for position, (name, path) in enumerate(self.builds, 1):
+            item = QListWidgetItem(f"{position:02}   {name}\n       {Path(path).name}")
+            item.setToolTip(path)
+            item.setSizeHint(QSize(0, 51))
+            self.queue.addItem(item)
         if selection is not None:
-            self.queue.selection_set(str(selection))
-            self.queue.see(str(selection))
+            self.queue.setCurrentRow(selection)
+        self.queue.setVisible(bool(self.builds))
+        self.empty_queue.setVisible(not self.builds)
+        count = len(self.builds)
+        self.queue_count.setText(f"{count} {'build' if count == 1 else 'builds'} na fila")
+        self.update_queue_actions()
 
-    def selected(self):
-        selection = self.queue.selection()
-        return int(selection[0]) if selection else None
+    def update_queue_actions(self, *_):
+        selection = self.queue.currentRow()
+        idle = self.state == "idle"
+        self.add_exe.setEnabled(idle)
+        self.up.setEnabled(idle and selection > 0)
+        self.down.setEnabled(idle and 0 <= selection < len(self.builds) - 1)
+        self.rename_button.setEnabled(idle and selection >= 0)
+        self.remove_button.setEnabled(idle and selection >= 0)
 
     def browse(self):
-        paths = filedialog.askopenfilenames(title="Selecione os executáveis que renderizam o jogo",
-                                            filetypes=[("Executáveis", "*.exe")])
+        paths, _ = QFileDialog.getOpenFileNames(self, "Selecionar executáveis", "", "Executáveis (*.exe)")
         for path in paths:
             self.builds.append([Path(path).stem, path])
         if paths:
             self.refresh_queue(len(self.builds) - 1)
+            self.status.setText("Fila pronta. Escolha a duração e prepare o teste.")
+            self.controls()
 
     def rename(self):
-        index = self.selected()
-        if index is not None:
-            name = simpledialog.askstring("Renomear build", "Nome no relatório",
-                                         initialvalue=self.builds[index][0], parent=self.root)
-            if name and name.strip():
-                self.builds[index][0] = name.strip()
-                self.refresh_queue(index)
+        row = self.queue.currentRow()
+        if self.state == "idle" and row >= 0:
+            name, confirmed = QInputDialog.getText(self, "Renomear build", "Nome no relatório",
+                                                   text=self.builds[row][0])
+            if confirmed and name.strip():
+                self.builds[row][0] = name.strip()
+                self.refresh_queue(row)
 
     def move(self, direction):
-        index = self.selected()
-        if index is not None and 0 <= index + direction < len(self.builds):
-            target = index + direction
-            self.builds[index], self.builds[target] = self.builds[target], self.builds[index]
+        row = self.queue.currentRow()
+        target = row + direction
+        if row >= 0 and 0 <= target < len(self.builds):
+            self.builds[row], self.builds[target] = self.builds[target], self.builds[row]
             self.refresh_queue(target)
 
     def remove(self):
-        index = self.selected()
-        if index is not None:
-            self.builds.pop(index)
-            self.refresh_queue(min(index, len(self.builds) - 1) if self.builds else None)
+        row = self.queue.currentRow()
+        if row >= 0:
+            self.builds.pop(row)
+            self.refresh_queue(min(row, len(self.builds) - 1))
+            self.controls()
 
     def show_image(self):
         if self.folder:
@@ -259,18 +401,48 @@ class Comparator:
             if image.exists():
                 os.startfile(image)
 
+    def update_highlights(self, row=-1, *_):
+        results = list(self.results.values())
+        for key, label in self.highlight.items():
+            label.setText(number(key, results[row][key]) if 0 <= row < len(results) else "—")
+
+    def append_result(self, key, name, result):
+        self.table.show()
+        self.empty_results.hide()
+        row = self.table.rowCount()
+        self.table.insertRow(row)
+        for column, value in enumerate((f"{key}  {name}", *(number(k, result[k]) for k, _ in METRICS))):
+            item = QTableWidgetItem(value)
+            if column:
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.table.setItem(row, column, item)
+        self.table.setCurrentCell(row, 0)
+
     def controls(self):
         idle = self.state == "idle"
-        for widget in self.inputs:
-            widget.configure(state="normal" if idle else "disabled")
-        self.duration.configure(state="normal" if idle and self.stop_mode.get() == "timed" else "disabled")
-        text = {"idle": "Preparar teste", "waiting": "Iniciar captura", "launching": "Parar captura",
-                "recording": "Parar captura", "stopping": "Finalizando…"}[self.state]
-        self.primary.configure(text=text, state="disabled" if self.state == "stopping" else "normal")
-        self.cancel.configure(state="normal" if self.state == "waiting" else "disabled")
-        self.open_report.configure(state="normal" if self.folder else "disabled")
-        self.open_image.configure(state="normal" if self.folder and (self.folder / "Relatorio-01.png").exists()
-                                  else "disabled")
+        self.update_queue_actions()
+        self.manual.setEnabled(idle)
+        self.timed.setEnabled(idle)
+        self.seconds.setVisible(self.timed.isChecked())
+        self.seconds.setEnabled(idle)
+        actions = {"idle": ("Preparar teste", "Pronto"),
+                   "waiting": ("Iniciar captura", "Aguardando jogo"),
+                   "launching": ("Parar captura", "Iniciando"),
+                   "recording": ("Parar captura", "Gravando"),
+                   "stopping": ("Finalizando…", "Finalizando")}
+        action, phase = actions[self.state]
+        self.phase.setText("Concluído" if idle and self.results else phase)
+        self.primary.setText(action)
+        self.primary.setEnabled(self.state != "stopping" and bool(self.builds))
+        self.cancel.setVisible(self.state == "waiting")
+        self.open_report.setEnabled(self.folder is not None)
+        self.open_image.setEnabled(bool(self.folder and (self.folder / "Relatorio-01.png").exists()))
+        self.empty_results.setVisible(not self.results)
+        self.table.setVisible(bool(self.results))
+        self.progress.setRange(0, 0 if self.state == "recording" and not self.duration_seconds else 100)
+        self.progress.setValue(100 if idle and self.results else 0)
+        if self.state == "waiting":
+            self.queue.setCurrentRow(self.index)
 
     def prepare(self):
         pending = []
@@ -281,23 +453,26 @@ class Comparator:
             if path.suffix.lower() != ".exe" or not path.is_file():
                 raise ValueError(f"Selecione um EXE válido para a build {i}.")
             pending.append((name, path.resolve()))
-        duration = int(self.seconds.get()) if self.stop_mode.get() == "timed" else 0
-        if self.stop_mode.get() == "timed" and not 1 <= duration <= 86400:
+        duration = self.seconds.value() if self.timed.isChecked() else 0
+        if self.timed.isChecked() and not 1 <= duration <= 86400:
             raise ValueError("Informe uma duração de 1 a 86.400 segundos.")
         if not COLLECTOR.is_file() or not SCRIPT.is_file():
             raise ValueError("O PresentMon ou o script de coleta está faltando na pasta do comparador.")
         folder = DATA / "Capturas" / (datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:6])
         folder.mkdir(parents=True)
-        prefs = dict(builds=self.builds, stop_mode=self.stop_mode.get(), seconds=self.seconds.get())
+        prefs = dict(builds=self.builds, stop_mode="timed" if self.timed.isChecked() else "manual",
+                     seconds=self.seconds.value())
         SETTINGS.write_text(json.dumps(prefs, ensure_ascii=False, indent=2), encoding="utf-8")
         self.folder, self.pending, self.duration_seconds = folder, pending, duration
         self.index = self.attempt = 0
         self.results = {}
-        self.table.delete(*self.table.get_children())
+        self.table.setRowCount(0)
+        self.update_highlights()
         self.wait_for_build()
 
     def wait_for_build(self):
         self.state = "waiting"
+        self.status.setText(f"Abra {self.pending[self.index][0]} pelo launcher habitual.")
         self.next_scan = 0
         self.controls()
 
@@ -307,11 +482,11 @@ class Comparator:
         self.next_scan = now + 1
         label = f"{self.index + 1}/{len(self.pending)} · {name}"
         if not self.matches:
-            self.status.set(f"{label} — aguardando {executable.name}. Abra o jogo como de costume.")
+            self.status.setText(f"{label} — aguardando {executable.name}. Abra o jogo como de costume.")
         elif len(self.matches) == 1:
-            self.status.set(f"{label} — processo encontrado (PID {self.matches[0]}). Inicie a captura quando quiser.")
+            self.status.setText(f"{label} — processo encontrado (PID {self.matches[0]}). Inicie a captura quando quiser.")
         else:
-            self.status.set(f"{label} — há várias instâncias. Clique em Iniciar captura para escolher o PID.")
+            self.status.setText(f"{label} — há várias instâncias. Clique em Iniciar captura para escolher o PID.")
 
     def action(self, from_hotkey=False):
         try:
@@ -323,28 +498,21 @@ class Comparator:
                     if len(self.matches) > 1:
                         if not from_hotkey:
                             self.choose_pid()
+                        else:
+                            self.status.setText("Há várias instâncias. Clique em Iniciar captura para escolher.")
                     else:
                         self.start(self.matches[0])
             elif self.state in ("launching", "recording"):
                 self.stop()
         except (OSError, ValueError, RuntimeError) as error:
-            self.status.set(str(error))
+            self.status.setText(str(error))
 
     def choose_pid(self):
-        dialog = tk.Toplevel(self.root)
-        dialog.title("Escolher instância do jogo")
-        dialog.transient(self.root)
-        dialog.grab_set()
-        ttk.Label(dialog, text="Selecione o PID da instância que você quer medir.", padding=12).pack()
-        for pid in self.matches:
-            def choose(value=pid):
-                dialog.destroy()
-                try:
-                    self.start(value)
-                except (OSError, RuntimeError) as error:
-                    self.status.set(str(error))
-            ttk.Button(dialog, text=f"PID {pid}", command=choose).pack(fill="x", padx=12, pady=3)
-        ttk.Button(dialog, text="Cancelar", command=dialog.destroy).pack(pady=8)
+        options = [str(pid) for pid in self.matches]
+        pid, confirmed = QInputDialog.getItem(self, "Instância do jogo", "PID da instância para medir",
+                                              options, 0, False)
+        if confirmed:
+            self.start(int(pid))
 
     def start(self, pid):
         if self.state != "waiting" or pid not in matching_processes(self.pending[self.index][1]):
@@ -362,14 +530,14 @@ class Comparator:
         self.work, self.pid = work, pid
         self.started = time.monotonic()
         self.state = "launching"
-        self.status.set("Iniciando o PresentMon…")
+        self.status.setText("Iniciando o PresentMon…")
         self.controls()
 
     def stop(self):
         (self.work / "stop").touch()
         self.state = "stopping"
         self.stop_deadline = time.monotonic() + 35
-        self.status.set("Finalizando a captura e lendo os quadros…")
+        self.status.setText("Finalizando a captura e lendo os quadros…")
         self.controls()
 
     def save_result(self):
@@ -383,11 +551,11 @@ class Comparator:
         temp = report.with_suffix(".tmp")
         temp.write_text(json.dumps(self.results, ensure_ascii=False, indent=2), encoding="utf-8")
         temp.replace(report)
-        self.table.insert("", "end", values=(f"{key} · {name}", *(number(k, result[k]) for k, _ in METRICS)))
+        self.append_result(key, name, result)
         try:
             graphics(self.folder, self.results)
         except (OSError, ValueError) as error:
-            messagebox.showwarning("Imagem indisponível", f"Os dados foram salvos. Falha ao gerar a imagem.\n{error}")
+            QMessageBox.warning(self, "Imagem indisponível", f"Os dados foram salvos. Falha ao gerar a imagem.\n{error}")
         if self.index + 1 < len(self.pending):
             self.index += 1
             self.attempt = 0
@@ -396,7 +564,7 @@ class Comparator:
             self.end("Medição concluída. Resultados e CSVs salvos.")
 
     def end(self, message=None):
-        self.status.set(message or "Teste encerrado. Capturas concluídas continuam na pasta do resultado.")
+        self.status.setText(message or "Teste encerrado. Capturas concluídas continuam na pasta do resultado.")
         self.state = "idle"
         self.controls()
 
@@ -404,12 +572,14 @@ class Comparator:
         if self.folder:
             os.startfile(self.folder)
 
-    def close(self):
-        if self.state in ("launching", "recording", "stopping"):
+    def closeEvent(self, event):
+        if not self.closing and self.state in ("launching", "recording", "stopping"):
             self.closing = True
-            self.stop()
+            if self.state != "stopping":
+                self.stop()
+            event.ignore()
         else:
-            self.root.destroy()
+            event.accept()
 
     def tick(self):
         now = time.monotonic()
@@ -426,31 +596,38 @@ class Comparator:
                 if (self.work / "done").exists():
                     self.save_result()
                     if self.closing:
-                        self.root.destroy()
+                        self.close()
                         return
                 elif self.state == "launching" and (self.work / "ready").exists():
                     self.state = "recording"
                     self.started = now
+                    self.controls()
                     winsound.MessageBeep()
                 elif self.state == "recording":
                     elapsed = int(now - self.started)
+                    if self.duration_seconds:
+                        self.progress.setValue(min(100, round(100 * elapsed / self.duration_seconds)))
                     target = f" / {self.duration_seconds} s" if self.duration_seconds else " s"
-                    self.status.set(f"Capturando {self.pending[self.index][0]} · {elapsed}{target}")
+                    self.status.setText(f"Capturando {self.pending[self.index][0]} · {elapsed}{target}")
                 elif self.state == "launching" and now - self.started > 25:
                     self.stop()
                 elif self.state == "stopping" and now > self.stop_deadline:
                     raise RuntimeError("O coletor não confirmou o encerramento. Consulte a pasta da captura.")
         except (OSError, ValueError, RuntimeError) as error:
             if self.closing:
-                self.root.destroy()
+                self.close()
                 return
             self.wait_for_build()
             self.next_scan = now + 6
-            self.status.set(str(error) + " Você pode repetir a captura.")
-        self.root.after(60, self.tick)
+            self.status.setText(str(error) + " Você pode repetir a captura.")
+
 
 
 if __name__ == "__main__":
-    window = tk.Tk()
-    Comparator(window)
-    window.mainloop()
+    application = QApplication(sys.argv)
+    application.setApplicationName("Frame Duel")
+    application.setStyle("Fusion")
+    application.setStyleSheet(THEME)
+    window = Comparator()
+    window.show()
+    sys.exit(application.exec())
