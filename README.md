@@ -20,6 +20,8 @@ Baixe o **FrameDuel-Setup** mais recente em [Releases](../../releases). Abra o i
 
 Os resultados ficam em **Abrir pasta do resultado**. O aplicativo salva os CSVs, um resumo em JSON e imagens PNG paginadas para filas longas. Na versão instalada, a fila e as capturas ficam em **%LOCALAPPDATA%\FrameDuel**.
 
+O PNG ordena as builds por FPS médio, destaca a diferença para a segunda colocada e mostra o menor P99 em um cartão separado. Os gráficos de FPS médio, 1% low e P99 usam a mesma escala em todas as páginas do teste.
+
 ## Indicadores
 
 | Indicador | Como ler |
