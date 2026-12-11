@@ -1,3 +1,4 @@
+from bisect import bisect_right
 import csv
 import ctypes
 from ctypes import wintypes
@@ -70,6 +71,22 @@ def matching_processes(executable):
     return matches
 
 
+def peak_fps(times):
+    """Count presentations in the busiest complete one-second window."""
+    epsilon = 1e-9
+    first_end = times[0] + 1
+    if times[-1] < first_end - epsilon:
+        return None
+    first_right = bisect_right(times, first_end + epsilon)
+    peak = first_right - 1
+    left = 1
+    for right in range(first_right, len(times)):
+        while times[left] <= times[right] - 1 + epsilon:
+            left += 1
+        peak = max(peak, right - left + 1)
+    return peak
+
+
 def measure(path, game_pid):
     chains = {}
     with path.open(encoding="utf-8-sig", newline="") as file:
@@ -96,7 +113,7 @@ def measure(path, game_pid):
     slow = sorted(intervals, reverse=True)[:math.ceil(len(intervals) / 100)]
     return dict(fps=1000 / statistics.mean(intervals), low=1000 / statistics.mean(slow),
                 p99=sorted(intervals)[math.ceil(len(intervals) * .99) - 1],
-                peak=1000 / min(intervals), median=statistics.median(intervals),
+                peak=peak_fps(times), median=statistics.median(intervals),
                 frames=len(times), seconds=times[-1] - times[0], swap_chain=chain)
 
 
@@ -282,7 +299,7 @@ class Comparator(QMainWindow):
         cards = QHBoxLayout()
         cards.setSpacing(9)
         self.highlight = {}
-        for key, label in (("fps", "FPS médio"), ("peak", "FPS máximo"), ("low", "1% low"), ("p99", "P99 · ms")):
+        for key, label in (("fps", "FPS médio"), ("peak", "Pico em 1 s"), ("low", "1% low"), ("p99", "P99 · ms")):
             frame, layout = self.card("metric")
             layout.setContentsMargins(12, 10, 12, 10)
             layout.setSpacing(4)
@@ -293,7 +310,8 @@ class Comparator(QMainWindow):
             cards.addWidget(frame, 1)
         results.addLayout(cards)
         self.table = QTableWidget(0, 1 + len(METRICS))
-        self.table.setHorizontalHeaderLabels(["Build", "Médio", "Máximo", "1% low", "P99 (ms)", "Mediana", "Quadros", "Tempo (s)"])
+        self.table.setHorizontalHeaderLabels(["Build", "Médio", "Pico (1 s)", "1% low", "P99 (ms)", "Mediana", "Quadros", "Tempo (s)"])
+        self.table.horizontalHeaderItem(2).setToolTip("Maior número de apresentações em uma janela completa de 1 segundo")
         self.table.horizontalHeaderItem(5).setToolTip("Tempo de quadro mediano (ms)")
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(37)

@@ -15,7 +15,7 @@ BLUE = "#8bafff"
 LIME = "#c2f985"
 SKY = "#90b2f5"
 METRICS = (
-    ("fps", "FPS médio"), ("peak", "FPS máximo"), ("low", "1% low"),
+    ("fps", "FPS médio"), ("peak", "Pico em 1 s"), ("low", "1% low"),
     ("p99", "P99 (ms)"), ("median", "Quadro mediano (ms)"),
     ("frames", "Quadros"), ("seconds", "Duração (s)"),
 )
@@ -39,7 +39,9 @@ def badge(side=256):
 
 
 def number(key, value):
-    if key == "frames":
+    if value is None:
+        return "—"
+    if key in ("frames", "peak"):
         return f"{value:,}".replace(",", ".")
     return f"{value:.2f}".replace(".", ",")
 
@@ -155,7 +157,7 @@ def graphics(folder, results, demo=False):
         box(draw, (32, table_top, 1408, table_bottom))
         draw.text((55, table_top + 12), "Métricas por build", font=font(23, True), fill=TEXT)
         columns = (509, 637, 760, 875, 1015, 1158, 1300)
-        headings = ("FPS médio", "FPS máx.", "1% low", "P99 (ms)", "Mediana (ms)", "Quadros", "Tempo (s)")
+        headings = ("FPS médio", "Pico (1 s)", "1% low", "P99 (ms)", "Mediana (ms)", "Quadros", "Tempo (s)")
         for x, title in zip(columns, headings):
             draw.text((x, table_top + 60), title, anchor="mm", font=font(17, True), fill=MUTED)
         draw.text((56, table_top + 60), "Posição / Build", anchor="lm", font=font(17, True), fill=MUTED)
@@ -172,7 +174,7 @@ def graphics(folder, results, demo=False):
                 color = LIME if key == "fps" and leader else SKY if key == "p99" and slot in smoothest else TEXT
                 draw.text((x, y + 18), number(key, row[key]), anchor="mm", font=font(19, True), fill=color)
 
-        foot = "Ordenado por FPS médio. FPS máximo corresponde ao intervalo mais curto entre apresentações."
+        foot = "Ordenado por FPS médio. O pico é o máximo de apresentações em uma janela completa de 1 segundo."
         draw.text((32, table_bottom + 24), foot, font=font(16), fill=MUTED)
         path = folder / f"Relatorio-{page:02d}.png"
         temporary = path.with_suffix(".tmp")

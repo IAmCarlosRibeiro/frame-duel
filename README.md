@@ -27,7 +27,7 @@ O PNG ordena as builds por FPS médio, destaca a diferença para a segunda coloc
 | Indicador | Como ler |
 | --- | --- |
 | FPS médio | Taxa calculada a partir dos intervalos entre apresentações na swap chain com mais eventos. |
-| FPS máximo | Taxa equivalente ao intervalo mais curto. Um valor isolado pode ser atípico. |
+| Pico em 1 s | Maior número de apresentações em uma janela móvel de um segundo. Capturas com menos de um segundo mostram um traço. |
 | 1% low | Taxa equivalente à média dos 1% de intervalos mais lentos. |
 | P99 | Tempo de quadro abaixo do qual ficam aproximadamente 99% dos intervalos. |
 | Quadro mediano | Tempo de quadro no centro da distribuição. |
