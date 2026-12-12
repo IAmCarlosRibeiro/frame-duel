@@ -2,9 +2,9 @@
 
 Comparador de desempenho para Windows. Meça uma build ou organize uma fila com quantas builds quiser. O aplicativo monitora cada processo pelo executável selecionado e usa as configurações de jogo que você já tem.
 
-![Interface do Frame Duel com dados simulados](interface.png)
+**[Baixar Frame Duel para Windows x64](../../releases/latest)** · [Ver exemplo de relatório PNG](exemplo.png)
 
-[Ver exemplo de relatório PNG](exemplo.png)
+![Interface do Frame Duel com dados simulados](interface.png)
 
 ## Instalação
 
@@ -16,9 +16,9 @@ Baixe o **FrameDuel-Setup** mais recente em [Releases](../../releases). Abra o i
 2. Escolha **Por tempo** e informe a duração por build, ou **Até eu parar**. Clique em **Preparar teste**.
 3. Abra a primeira build pelo launcher habitual. Selecione na fila o EXE que renderiza o jogo, que pode ficar em uma subpasta como bin. O comparador indica quando o processo aparece. Se houver várias instâncias do mesmo EXE, clique em **Iniciar captura** para escolher o PID.
 4. Já no trecho que quer medir, clique em **Iniciar captura** ou pressione **Ctrl + Shift + End**. Autorize o coletor no aviso do Windows. A mesma tecla encerra uma captura manual ou antecipa o fim da captura por tempo.
-5. Nas comparações, repita o processo para a próxima build. A lista avança após cada captura válida.
+5. O Frame Duel toca um aviso sonoro quando o coletor conclui a captura. Nas comparações, repita o processo para a próxima build. A lista avança após cada captura válida.
 
-Os resultados ficam em **Abrir pasta do resultado**. O aplicativo salva os CSVs, um resumo em JSON e imagens PNG paginadas para filas longas. Na versão instalada, a fila e as capturas ficam em **%LOCALAPPDATA%\FrameDuel**.
+Clique em **Ver imagem** para abrir o relatório ou em **Abrir pasta** para acessar os CSVs, o resumo em JSON e todas as páginas do PNG. Na versão instalada, a fila e as capturas ficam em **%LOCALAPPDATA%\FrameDuel**.
 
 O PNG ordena as builds por FPS médio, destaca a diferença para a segunda colocada e mostra o menor P99 em um cartão separado. Os gráficos de FPS médio, 1% low e P99 usam a mesma escala em todas as páginas do teste.
 
@@ -34,6 +34,13 @@ O PNG ordena as builds por FPS médio, destaca a diferença para a segunda coloc
 | Quadros e duração | Eventos contabilizados e intervalo entre o primeiro e o último evento. |
 
 Os números refletem as apresentações registradas pelo PresentMon. Eles podem incluir apresentações que não chegaram à tela e não separam quadros nativos de gerados. Para comparar desempenho, faça o mesmo trecho com as mesmas opções ou registre as diferenças junto à imagem.
+
+## Solução de problemas
+
+- **O jogo não apareceu.** Adicione o executável do processo que renderiza o jogo e abra-o pelo launcher habitual.
+- **A captura não começou.** Aceite a solicitação do Windows para iniciar o PresentMon. Em caso de falha, veja os logs na pasta da captura.
+- **O aviso sonoro não tocou.** Verifique a saída de áudio e o volume do Frame Duel no mixer do Windows.
+- **Encontrou um problema?** [Abra uma issue](../../issues/new) com a versão do Frame Duel, a versão do Windows e os passos para reproduzir.
 
 ## Compilar
 

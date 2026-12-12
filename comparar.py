@@ -26,6 +26,15 @@ DATA = Path(os.environ["LOCALAPPDATA"]) / "FrameDuel" if getattr(sys, "frozen", 
 SETTINGS = DATA / "preferencias.json"
 COLLECTOR = ROOT / "PresentMon-2.6.1-x64.exe"
 SCRIPT = ROOT / "capturar.ps1"
+FINISH_SOUND = ROOT / "captura-concluida.wav"
+
+
+def play_finish_sound():
+    try:
+        winsound.PlaySound(str(FINISH_SOUND), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+    except RuntimeError:
+        # Audio output can be unavailable. Keep processing the measurement.
+        pass
 kernel = ctypes.WinDLL("kernel32", use_last_error=True)
 psapi = ctypes.WinDLL("psapi", use_last_error=True)
 kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
@@ -612,6 +621,7 @@ class Comparator(QMainWindow):
                 if (self.work / "failure").exists():
                     raise RuntimeError((self.work / "failure").read_text(encoding="utf-8-sig"))
                 if (self.work / "done").exists():
+                    play_finish_sound()
                     self.save_result()
                     if self.closing:
                         self.close()
