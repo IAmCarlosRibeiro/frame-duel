@@ -1,7 +1,7 @@
 from bisect import bisect_right
 import csv
 import ctypes
-from ctypes import wintypes
+from detector import detect, game_paths, still_running
 from datetime import datetime
 import json
 import math
@@ -35,49 +35,6 @@ def play_finish_sound():
     except RuntimeError:
         # Audio output can be unavailable. Keep processing the measurement.
         pass
-kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-psapi = ctypes.WinDLL("psapi", use_last_error=True)
-kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-kernel.OpenProcess.restype = wintypes.HANDLE
-kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-kernel.QueryFullProcessImageNameW.argtypes = [
-    wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)
-]
-psapi.EnumProcesses.argtypes = [
-    ctypes.POINTER(wintypes.DWORD), wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)
-]
-
-
-def normalized(path):
-    return os.path.normcase(os.path.realpath(path))
-
-
-def matching_processes(executable):
-    size = 1024
-    while True:
-        ids = (wintypes.DWORD * size)()
-        used = wintypes.DWORD()
-        if not psapi.EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(used)):
-            raise ctypes.WinError(ctypes.get_last_error())
-        if used.value < ctypes.sizeof(ids):
-            break
-        size *= 2
-    target = normalized(executable)
-    filename = os.path.basename(target)
-    matches = []
-    for pid in ids[:used.value // ctypes.sizeof(wintypes.DWORD)]:
-        handle = kernel.OpenProcess(0x1000, False, pid)  # Query limited information.
-        if not handle:
-            continue
-        try:
-            buffer = ctypes.create_unicode_buffer(32768)
-            length = wintypes.DWORD(len(buffer))
-            if kernel.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(length)):
-                if os.path.basename(buffer.value).lower() == filename and normalized(buffer.value) == target:
-                    matches.append(pid)
-        finally:
-            kernel.CloseHandle(handle)
-    return matches
 
 
 def peak_fps(times):
@@ -229,7 +186,7 @@ class Comparator(QMainWindow):
         self.queue.currentRowChanged.connect(self.update_queue_actions)
         self.queue.itemDoubleClicked.connect(lambda _: self.rename())
         queue_layout.addWidget(self.queue, 1)
-        self.empty_queue = self.label("Adicione o executável que renderiza o jogo.", "empty")
+        self.empty_queue = self.label("Adicione o jogo ou seu launcher.", "empty")
         self.empty_queue.setWordWrap(True)
         self.empty_queue.setAlignment(Qt.AlignmentFlag.AlignCenter)
         queue_layout.addWidget(self.empty_queue, 1)
@@ -477,7 +434,7 @@ class Comparator(QMainWindow):
             raise ValueError("Adicione pelo menos um executável.")
         for i, (name, executable) in enumerate(self.builds, 1):
             path = Path(executable)
-            if path.suffix.lower() != ".exe" or not path.is_file():
+            if path.suffix.lower() != ".exe" or not (path.is_file() or any(p.is_file() for p in game_paths(path))):
                 raise ValueError(f"Selecione um EXE válido para a build {i}.")
             pending.append((name, path.resolve()))
         duration = self.seconds.value() if self.timed.isChecked() else 0
@@ -505,13 +462,13 @@ class Comparator(QMainWindow):
 
     def scan(self, now):
         name, executable = self.pending[self.index]
-        self.matches = matching_processes(executable)
+        self.matches = detect(executable)
         self.next_scan = now + 1
         label = f"{self.index + 1}/{len(self.pending)} · {name}"
         if not self.matches:
-            self.status.setText(f"{label} — aguardando {executable.name}. Abra o jogo como de costume.")
+            self.status.setText(f"{label} — aguardando o jogo. Abra a build como de costume.")
         elif len(self.matches) == 1:
-            self.status.setText(f"{label} — processo encontrado (PID {self.matches[0]}). Inicie a captura quando quiser.")
+            self.status.setText(f"{label} — {self.matches[0].path.name} (PID {self.matches[0].pid}). Pronto para capturar.")
         else:
             self.status.setText(f"{label} — há várias instâncias. Clique em Iniciar captura para escolher o PID.")
 
@@ -535,15 +492,18 @@ class Comparator(QMainWindow):
             self.status.setText(str(error))
 
     def choose_pid(self):
-        options = [str(pid) for pid in self.matches]
-        pid, confirmed = QInputDialog.getItem(self, "Instância do jogo", "PID da instância para medir",
-                                              options, 0, False)
+        choices = self.matches.copy()
+        options = [f"{item.path.name} · PID {item.pid} · {item.path.parent}" for item in choices]
+        choice, confirmed = QInputDialog.getItem(self, "Instância do jogo", "Escolha o processo para medir",
+                                                  options, 0, False)
         if confirmed:
-            self.start(int(pid))
+            self.start(choices[options.index(choice)])
 
-    def start(self, pid):
-        if self.state != "waiting" or pid not in matching_processes(self.pending[self.index][1]):
+    def start(self, item):
+        if self.state != "waiting" or not still_running(item):
             raise RuntimeError("Essa instância já fechou.")
+        pid = item.pid
+        self.captured_exe = item.path
         self.attempt += 1
         work = self.folder / f"{self.index + 1:03}-{self.attempt:02}"
         work.mkdir()
@@ -570,7 +530,7 @@ class Comparator(QMainWindow):
     def save_result(self):
         result = measure(self.work / "frames.csv", self.pid)
         name, path = self.pending[self.index]
-        result.update(name=name, executable=str(path), pid=self.pid, csv=str(self.work / "frames.csv"),
+        result.update(name=name, executable=str(self.captured_exe), selected_executable=str(path), pid=self.pid, csv=str(self.work / "frames.csv"),
                       requested_seconds=self.duration_seconds or None)
         key = f"{self.index + 1:02}"
         self.results[key] = result
